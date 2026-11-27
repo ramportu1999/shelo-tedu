@@ -1,4 +1,6 @@
-// שמירת ההתקדמות בצ׳קליסטים – לוגיקה טהורה, ללא DOM, כדי שאפשר יהיה לבדוק אותה.
+// שמירת הסימונים בצ׳קליסטים הקצרים – לוגיקה טהורה, ללא DOM, כדי שאפשר יהיה לבדוק אותה.
+// (עד 2026-11 היה גם מעקב אינטראקטיבי לצ׳קליסט הבירוקרטיה; הוא הוחלף בטבלה להורדה.
+//  נתונים ישנים שלו עדיין נקראים ונשמרים כמו שהם, כדי לא למחוק מידע של אף אחד.)
 // הנתונים נשמרים רק ב-localStorage של הדפדפן. שום דבר לא נשלח לשרת.
 //
 // מבנה הנתונים (גרסה 1):
@@ -123,80 +125,6 @@ export function clearList(state, listId) {
   const lists = { ...state.lists };
   delete lists[listId];
   return { ...state, lists };
-}
-
-export function getTask(state, listId, taskId) {
-  const t = listOf(state, listId).tasks?.[taskId];
-  return { status: t?.status || DEFAULT_STATUS, note: t?.note || '' };
-}
-export function setTask(state, listId, task, patch) {
-  const list = listOf(state, listId);
-  const prev = list.tasks?.[task.id] || { status: DEFAULT_STATUS, note: '' };
-  const next = { ...prev, ...patch, text: task.text, updatedAt: now() };
-  return withList(state, listId, { ...list, tasks: { ...(list.tasks || {}), [task.id]: next } });
-}
-
-export function customTasks(state, listId) {
-  return listOf(state, listId).custom || [];
-}
-export function newCustomId() {
-  return 'custom-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
-}
-export function addCustom(state, listId, { text, when }, id = newCustomId()) {
-  const list = listOf(state, listId);
-  const item = { id, text: text.trim(), when: (when || '').trim(), status: DEFAULT_STATUS, note: '', createdAt: now() };
-  return withList(state, listId, { ...list, custom: [...(list.custom || []), item] });
-}
-export function updateCustom(state, listId, id, patch) {
-  const list = listOf(state, listId);
-  return withList(state, listId, {
-    ...list,
-    custom: (list.custom || []).map((c) => (c.id === id ? { ...c, ...patch } : c)),
-  });
-}
-export function removeCustom(state, listId, id) {
-  const list = listOf(state, listId);
-  return withList(state, listId, { ...list, custom: (list.custom || []).filter((c) => c.id !== id) });
-}
-
-// רשומות שנשמרו למשימות שכבר לא מופיעות ברשימה (למשל אחרי עדכון של האתר).
-// מוחזרות רק אם יש בהן מידע של המשתמש.
-export function orphanTasks(state, listId, knownIds) {
-  const known = new Set(knownIds);
-  return Object.entries(listOf(state, listId).tasks || {})
-    .filter(([id, t]) => !known.has(id) && (t.note || t.status !== DEFAULT_STATUS))
-    .map(([id, t]) => ({ id, ...t }));
-}
-
-// ---------- ייצוא, גיבוי ושחזור ----------
-function csvCell(v) {
-  const s = String(v ?? '');
-  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-}
-export function toCSV(rows) {
-  const header = ['משימה', 'מתי כדאי לבדוק?', 'סטטוס', 'הערות', 'מקור'];
-  const lines = [header, ...rows.map((r) => [r.text, r.when, statusLabel(r.status), r.note, r.source])];
-  // BOM כדי ש-Excel יציג עברית נכון
-  return '﻿' + lines.map((l) => l.map(csvCell).join(',')).join('\r\n') + '\r\n';
-}
-
-export function toBackup(state) {
-  return JSON.stringify({ app: 'shelo-tedu', exportedAt: now(), ...state }, null, 2);
-}
-
-export function fromBackup(text) {
-  let raw;
-  try {
-    raw = JSON.parse(text);
-  } catch {
-    throw new Error('הקובץ שנבחר אינו קובץ גיבוי תקין.');
-  }
-  if (!isObj(raw) || raw.app !== 'shelo-tedu' || !isObj(raw.lists)) {
-    throw new Error('הקובץ שנבחר אינו קובץ גיבוי של האתר הזה.');
-  }
-  const { state, readOnly } = migrate(raw);
-  if (readOnly) throw new Error('קובץ הגיבוי נוצר בגרסה חדשה יותר של האתר. רעננו את העמוד ונסו שוב.');
-  return state;
 }
 
 // ---------- גישה ל-localStorage ----------

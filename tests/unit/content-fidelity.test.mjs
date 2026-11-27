@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { inflateRawSync } from 'node:zlib';
 
 const ROOT = new URL('../../', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const DIST = join(decodeURIComponent(ROOT), 'dist');
@@ -55,6 +56,41 @@ test('כל 24 שורות הטבלה מופיעות באתר עם עמודת "מ�
     assert.ok(siteText.includes(norm(when)), `מועד חסר: ${when}`);
     assert.equal(norm(status), 'טרם טופל');
   }
+});
+
+// קורא קובץ מתוך ZIP (קובץ xlsx הוא ZIP) בלי ספריות חיצוניות
+function readZipEntry(buf, name) {
+  let eocd = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  const count = buf.readUInt16LE(eocd + 10);
+  let p = buf.readUInt32LE(eocd + 16);
+  for (let i = 0; i < count; i++) {
+    const method = buf.readUInt16LE(p + 10);
+    const size = buf.readUInt32LE(p + 20);
+    const nameLen = buf.readUInt16LE(p + 28);
+    const extraLen = buf.readUInt16LE(p + 30);
+    const commentLen = buf.readUInt16LE(p + 32);
+    const local = buf.readUInt32LE(p + 42);
+    const entryName = buf.subarray(p + 46, p + 46 + nameLen).toString('utf8');
+    if (entryName === name) {
+      const dataStart = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+      const raw = buf.subarray(dataStart, dataStart + size);
+      return (method === 8 ? inflateRawSync(raw) : raw).toString('utf8');
+    }
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  throw new Error(`לא נמצא ${name} בקובץ`);
+}
+
+test('טבלת ה-Excel להורדה כוללת את כל המשימות מ-tasks.json (אם לא – להריץ scripts/make-tasks-table.py)', () => {
+  const { tasks, statuses } = JSON.parse(readFileSync(join(decodeURIComponent(ROOT), 'content/tasks.json'), 'utf8'));
+  const xlsx = readFileSync(join(decodeURIComponent(ROOT), 'public/files/checklist.xlsx'));
+  const sheet = readZipEntry(xlsx, 'xl/worksheets/sheet1.xml');
+  const strings = sheet.replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  for (const t of tasks) {
+    assert.ok(strings.includes(t.text), `חסרה בטבלה: ${t.text}`);
+    assert.ok(strings.includes(t.when), `חסר בטבלה: ${t.when}`);
+  }
+  assert.ok(strings.includes(statuses.join(',')), 'רשימת הסטטוסים לבחירה חסרה בטבלה');
 });
 
 test('המשימות ב-tasks.json זהות לטבלה במקור ובאותו סדר', () => {

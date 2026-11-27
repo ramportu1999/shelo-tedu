@@ -132,6 +132,7 @@ function renderBlock(block, md, headings) {
     case 'pending':
       return `<div class="pending" data-pending><p class="pending-label">טיוטה, ממתין לאישור</p>${inner()}</div>`;
     case 'download': return renderDownload();
+    case 'photos': return renderPhotos(block.body);
     case 'checklist': return renderChecklist(block.arg, headings);
     case 'tasks': return renderTasks();
     default: throw new Error(`בלוק לא מוכר: ${block.name}`);
@@ -156,9 +157,20 @@ function renderAbout(html) {
   return `<section class="about${photo ? ' has-photo' : ''}" aria-labelledby="קצת-עליי">${photo}<div class="about-text">${html}</div></section>`;
 }
 
+// תמונות זו לצד זו. שורה לכל תמונה: "- קובץ רוחבxגובה | תיאור לקורא מסך"
+// (הקבצים ב-public/images; מכינים אותם מתיקיית "תמונות" עם scripts/process-photos.py)
+function renderPhotos(body) {
+  const items = body.split('\n').map((l) => l.match(/^- (\S+) (\d+)x(\d+) \| (.+)$/)).filter(Boolean);
+  const figs = items
+    .map(([, file, w, h, alt]) =>
+      `<figure style="--ratio:${(Number(w) / Number(h)).toFixed(3)}"><img src="${BASE}images/${escapeHtml(file)}" alt="${escapeHtml(alt)}" width="${w}" height="${h}" loading="lazy"></figure>`)
+    .join('');
+  return `<div class="photo-row">${figs}</div>`;
+}
+
 function renderDownload() {
   const file = 'files/modaat-evel.docx';
-  const kb = Math.max(1, Math.round(statSync(join(ROOT, 'public', file)).size / 1024));
+  const kb = fileKb(file);
   return `<div class="download">
   <figure class="download-preview">
     <img src="${BASE}images/modaat-evel-preview.webp" alt="תצוגה מקדימה של תבנית מודעת האבל" width="800" height="566" loading="lazy">
@@ -186,16 +198,24 @@ function renderChecklist(listId, headings) {
 </section>`;
 }
 
+function fileKb(file) {
+  return Math.max(1, Math.round(statSync(join(ROOT, 'public', file)).size / 1024));
+}
+
+// צ׳קליסט הבירוקרטיה: רשימה לקריאה באתר, וטבלה להורדה שבה כל אחד מסמן לעצמו.
+// את הקבצים יוצרים מ-content/tasks.json: scripts/make-tasks-table.py ו-scripts/make-tasks-pdf.ps1
 function renderTasks() {
-  const data = { statuses: tasksData.statuses, tasks: tasksData.tasks };
-  const staticList = tasksData.tasks
+  const list = tasksData.tasks
     .map((t) => `<li class="task-card"><p class="task-text">${escapeHtml(t.text)}</p><p class="task-when"><span class="label">מתי כדאי לבדוק?</span> ${escapeHtml(t.when)}</p></li>`)
     .join('');
+  const btn = (file, name, label, kind, primary) =>
+    `<a class="button${primary ? ' button-primary' : ''}" href="${BASE}files/${file}" download="${name}">${label} <span class="file-meta">(<bdi dir="ltr">${kind}, ${fileKb('files/' + file)}KB</bdi>)</span></a>`;
   return `<div class="tasks" id="tasks">
-  <p class="notice" data-nojs>כדי לעדכן סטטוסים, לכתוב הערות ולשמור את ההתקדמות צריך להפעיל JavaScript בדפדפן. אפשר עדיין לקרוא את הרשימה ולהדפיס אותה.</p>
-  <ol class="task-list task-list-static" role="list">${staticList}</ol>
-  <div id="tasks-app" hidden></div>
-  <script type="application/json" id="tasks-data">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>
+  <div class="tasks-download">
+    ${btn('checklist.xlsx', 'צ׳קליסט מעקב - שלא תדעו.xlsx', 'הורדת הטבלה ל־Excel', 'XLSX', true)}
+    ${btn('checklist.pdf', 'צ׳קליסט מעקב - שלא תדעו.pdf', 'הורדת הטבלה להדפסה', 'PDF', false)}
+  </div>
+  <ol class="task-list" role="list">${list}</ol>
 </div>`;
 }
 
@@ -273,7 +293,7 @@ function layout({ key, meta, main, hasScript, headings = [] }) {
 <meta property="og:image" content="${escapeHtml(site.siteUrl)}images/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="שלא תדעו. אבל אם כבר יודעים, לא צריך להבין הכול לבד.">
+<meta property="og:image:alt" content="${escapeHtml(site.name + '. ' + pages.home.meta.tagline)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f8f4ee">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -320,7 +340,7 @@ function renderPage(key) {
   const { md: source, blocks } = extractBlocks(pages[key].body);
   let html = md.parse(source);
   html = html.replace(/<!--BLOCK:(\d+)-->/g, (_, n) => renderBlock(blocks[Number(n)], createMarked(headings), headings));
-  const hasScript = blocks.some((b) => b.name === 'checklist' || b.name === 'tasks');
+  const hasScript = blocks.some((b) => b.name === 'checklist');
 
   let main;
   if (key === 'home') {

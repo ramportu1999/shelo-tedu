@@ -812,3 +812,34 @@ select { cursor: pointer; }
 .field-status { grid-template-columns: auto 1fr; align-items: center; gap: 0.6rem; }
 .field-status > span { font-size: 0.95rem; }
 @media print { .page-home .hero { background: none; padding: 0; } }
+
+/* צ׳קליסט הבירוקרטיה: כפתורי הורדה של הטבלה */
+.tasks-download {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 1rem 0 1.25rem;
+}
+@media (max-width: 39.99rem) {
+  .tasks-download .button { flex: 1 1 100%; }
+}
+
+/* תמונות זו לצד זו, באותו גובה (רוחב כל עמודה לפי יחס התמונה) */
+.photo-row {
+  display: flex;
+  gap: 0.75rem;
+  margin: 1.5rem 0 1.75rem;
+}
+.photo-row figure { margin: 0; flex: var(--ratio) 1 0; min-width: 0; }
+.photo-row img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+/* בנייד הכותרת דביקה: קפיצה לסעיף לא תסתיר את תחילתו מתחת לכותרת */
+@media (max-width: 63.99rem) {
+  html[data-layout='sidebar'] { scroll-padding-top: 4.75rem; }
+}

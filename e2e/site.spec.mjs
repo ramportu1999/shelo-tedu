@@ -6,12 +6,6 @@ import { readFileSync } from 'node:fs';
 const PAGES = ['', 'levaya/', 'shiva/', 'shloshim/', 'siddurim/', 'chatuna/', 'havhara/'];
 const KEY = 'shelo-tedu';
 
-// פותח את שדה ההערה במשימה (אם עוד אין בה הערה, השדה מוסתר מאחורי כפתור)
-async function noteOf(card) {
-  const toggle = card.getByRole('button', { name: '+ הוספת הערה' });
-  if (await toggle.count()) await toggle.click();
-  return card.getByLabel('הערות');
-}
 
 test.describe('כל העמודים', () => {
   for (const path of PAGES) {
@@ -73,18 +67,17 @@ test('עמוד הבית: ארבעה מדריכים, קצת עליי ועמוד �
   await expect(page.locator('h1')).toHaveText('מתחתנים אחרי אובדן?');
 });
 
-test('מקלדת: קישור דילוג לתוכן, ושינוי סטטוס בלי עכבר', async ({ page, browserName }) => {
+test('מקלדת: קישור דילוג לתוכן, וסימון בצ׳קליסט בלי עכבר', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'ב-Safari מקש Tab לא עובר על קישורים כברירת מחדל');
-  await page.goto('siddurim/');
+  await page.goto('levaya/');
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'דילוג לתוכן' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('main')).toBeFocused();
-  const select = page.locator('#tasks-app .task-card select').first();
-  await select.focus();
-  await page.keyboard.press('ArrowDown');
+  await page.getByLabel('להביא טישו.').focus();
+  await page.keyboard.press('Space');
   await page.reload();
-  await expect(page.locator('#tasks-app .task-card select').first()).toHaveValue('doing');
+  await expect(page.getByLabel('להביא טישו.')).toBeChecked();
 });
 
 test('חיצים דקורטיביים לא נקראים בקורא מסך', async ({ page }) => {
@@ -160,157 +153,49 @@ test('צ׳קליסט קצר: סימון נשמר אחרי רענון וניתן 
 });
 
 test.describe('צ׳קליסט הבירוקרטיה', () => {
-  const card = (page, text) => page.locator('#tasks-app .task-card', { hasText: text });
-
-  test('סטטוס והערה נשמרים אחרי רענון', async ({ page }) => {
+  test('24 המשימות מוצגות, ואפשר להוריד את הטבלה ב-Excel וב-PDF', async ({ page, request }) => {
     await page.goto('siddurim/');
-    await expect(page.locator('#tasks-app .task-list .task-card')).toHaveCount(24);
-    await expect(page.locator('.task-list-static')).toBeHidden();
-    await expect(page.locator('[data-nojs]')).toHaveCount(0);
-    expect(await page.locator('#tasks-app').innerText()).not.toMatch(/\b(null|undefined)\b/);
-    const c = card(page, 'להפיק תעודת פטירה');
-    await c.getByLabel('סטטוס').selectOption('waiting');
-    await (await noteOf(c)).fill('ביקשנו באתר, מחכים');
-    await c.getByLabel('הערות').blur();
-    await page.reload();
-    const c2 = card(page, 'להפיק תעודת פטירה');
-    await expect(c2.getByLabel('סטטוס')).toHaveValue('waiting');
-    await expect(c2.getByLabel('הערות')).toHaveValue('ביקשנו באתר, מחכים');
+    await expect(page.locator('.tasks .task-card')).toHaveCount(24);
+    await expect(page.locator('#tasks-app, select, textarea')).toHaveCount(0);
+    const xlsx = page.getByRole('link', { name: /הורדת הטבלה ל־Excel/ });
+    const pdf = page.getByRole('link', { name: /הורדת הטבלה להדפסה/ });
+    await expect(xlsx).toHaveAttribute('download', /\.xlsx$/);
+    await expect(pdf).toHaveAttribute('download', /\.pdf$/);
+    const rx = await request.get(await xlsx.getAttribute('href'));
+    expect(rx.status()).toBe(200);
+    expect((await rx.body()).subarray(0, 2).toString()).toBe('PK');
+    const rp = await request.get(await pdf.getAttribute('href'));
+    expect(rp.status()).toBe(200);
+    expect((await rp.body()).subarray(0, 5).toString()).toBe('%PDF-');
   });
 
-  test('הערה נשמרת גם בלי לצאת מהשדה (לפני סגירת העמוד)', async ({ page }) => {
-    await page.goto('siddurim/');
-    await (await noteOf(card(page, 'לבדוק עדכון מחזיק בארנונה'))).fill('התקשרנו לעירייה');
-    await page.waitForTimeout(700);
-    await page.reload();
-    await expect(card(page, 'לבדוק עדכון מחזיק בארנונה').getByLabel('הערות')).toHaveValue('התקשרנו לעירייה');
-  });
-
-  test('סינון, מיון ומונה התקדמות', async ({ page }) => {
-    await page.goto('siddurim/');
-    await card(page, 'להפיק תעודת פטירה').getByLabel('סטטוס').selectOption('done');
-    await card(page, 'לבדוק עדכון מחזיק בארנונה').getByLabel('סטטוס').selectOption('na');
-    await expect(page.locator('.progress')).toHaveText('הושלמו 1 מתוך 24 משימות · 1 סומנו כלא רלוונטיות');
-    await page.getByLabel('הצגה').selectOption('done');
-    await expect(page.locator('#tasks-app .task-list .task-card')).toHaveCount(1);
-    await page.getByLabel('הצגה').selectOption('open');
-    await expect(page.locator('#tasks-app .task-list .task-card')).toHaveCount(22);
-    await page.getByLabel('הצגה').selectOption('waiting');
-    await expect(page.locator('.empty')).toBeVisible();
-    await page.getByLabel('הצגה').selectOption('all');
-    await page.getByLabel('סדר').selectOption('status');
-    await expect(page.locator('#tasks-app .task-list .task-card').last()).toContainText('לבדוק עדכון מחזיק בארנונה');
-  });
-
-  test('הוספת משימה אישית ומחיקה רק אחרי אישור', async ({ page }) => {
-    await page.goto('siddurim/');
-    await page.getByRole('button', { name: 'הוספה לרשימה' }).click();
-    await expect(page.locator('#new-task-text')).toHaveAttribute('aria-invalid', 'true');
-    await page.getByLabel('משימה', { exact: true }).fill('לבטל את המנוי לעיתון');
-    await page.getByLabel('מתי כדאי לבדוק? (לא חובה)').fill('בהמשך');
-    await page.getByRole('button', { name: 'הוספה לרשימה' }).click();
-    const c = card(page, 'לבטל את המנוי לעיתון');
-    await expect(c).toContainText('משימה שלי');
-    await expect(page.locator('.progress')).toContainText('מתוך 25');
-    await page.reload();
-    page.once('dialog', (d) => d.dismiss());
-    await card(page, 'לבטל את המנוי לעיתון').getByRole('button', { name: 'מחיקת המשימה' }).click();
-    await expect(card(page, 'לבטל את המנוי לעיתון')).toHaveCount(1);
-    page.once('dialog', (d) => d.accept());
-    await card(page, 'לבטל את המנוי לעיתון').getByRole('button', { name: 'מחיקת המשימה' }).click();
-    await expect(card(page, 'לבטל את המנוי לעיתון')).toHaveCount(0);
-  });
-
-  test('ייצוא CSV כולל הערות ומשימות אישיות', async ({ page }) => {
-    await page.goto('siddurim/');
-    await (await noteOf(card(page, 'להפיק תעודת פטירה'))).fill('הערה לבדיקה, עם פסיק');
-    await card(page, 'להפיק תעודת פטירה').getByLabel('הערות').blur();
-    await page.getByLabel('משימה', { exact: true }).fill('משימה אישית לייצוא');
-    await page.getByRole('button', { name: 'הוספה לרשימה' }).click();
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'ייצוא לקובץ CSV (לאקסל)' }).click()]);
-    expect(dl.suggestedFilename()).toMatch(/^shelo-tedu-tasks-\d{4}-\d{2}-\d{2}\.csv$/);
-    const csv = readFileSync(await dl.path(), 'utf8');
-    expect(csv.charCodeAt(0)).toBe(0xfeff);
-    expect(csv).toContain('"הערה לבדיקה, עם פסיק"');
-    expect(csv).toContain('משימה אישית לייצוא');
-    expect(csv.split('\r\n').filter(Boolean)).toHaveLength(1 + 25);
-  });
-
-  test('גיבוי, מחיקה באישור ושחזור', async ({ page }) => {
-    await page.goto('siddurim/');
-    await card(page, 'להפיק תעודת פטירה').getByLabel('סטטוס').selectOption('doing');
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'שמירת קובץ גיבוי' }).click()]);
-    const backupPath = await dl.path();
-
-    page.once('dialog', (d) => d.dismiss());
-    await page.getByRole('button', { name: 'מחיקת ההתקדמות ברשימה' }).click();
-    await expect(card(page, 'להפיק תעודת פטירה').getByLabel('סטטוס')).toHaveValue('doing');
-
-    page.once('dialog', (d) => d.accept());
-    await page.getByRole('button', { name: 'מחיקת ההתקדמות ברשימה' }).click();
-    await expect(card(page, 'להפיק תעודת פטירה').getByLabel('סטטוס')).toHaveValue('todo');
-
-    page.on('dialog', (d) => d.accept());
-    await page.getByLabel('שחזור מקובץ גיבוי').setInputFiles(backupPath);
-    await expect(card(page, 'להפיק תעודת פטירה').getByLabel('סטטוס')).toHaveValue('doing');
-  });
-
-  test('עדכון גרסה של האתר לא מוחק התקדמות קיימת', async ({ page }) => {
-    // מדמים נתונים שנשמרו בגרסה קודמת: משימה שקיימת היום ומשימה שהוסרה מהרשימה.
-    await page.addInitScript(([key]) => {
-      if (localStorage.getItem(key)) return;
-      localStorage.setItem(key, JSON.stringify({
-        version: 1,
-        lists: { siddurim: { tasks: {
-          'death-certificate': { status: 'done', note: 'קיבלנו', text: 'להפיק תעודת פטירה' },
-          'removed-task': { status: 'doing', note: 'הערה חשובה', text: 'משימה שהייתה פעם ברשימה' },
-        } } },
-      }));
-    }, [KEY]);
-    await page.goto('siddurim/');
-    await expect(card(page, 'להפיק תעודת פטירה').getByLabel('סטטוס')).toHaveValue('done');
-    await expect(page.getByText('משימה שהייתה פעם ברשימה')).toBeVisible();
-    await expect(page.getByText('הערות: הערה חשובה')).toBeVisible();
-    const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
-    expect(stored.lists.siddurim.tasks['removed-task'].note).toBe('הערה חשובה');
-  });
-
-  test('ההערות לא נשלחות לשום שרת', async ({ page }) => {
-    const requests = [];
-    page.on('request', (r) => requests.push(r));
-    await page.goto('siddurim/');
-    await (await noteOf(card(page, 'להפיק תעודת פטירה'))).fill('סוד-משפחתי-12345');
-    await card(page, 'להפיק תעודת פטירה').getByLabel('הערות').blur();
-    await page.waitForTimeout(600);
-    for (const r of requests) {
-      expect(new URL(r.url()).hostname).toBe('localhost');
-      expect(r.method()).toBe('GET');
-      expect(r.url()).not.toContain('12345');
-    }
-  });
-});
-
-test.describe('מצבים חריגים', () => {
-  test('בלי JavaScript: הרשימה המלאה מוצגת עם הסבר', async ({ browser }) => {
+  test('בלי JavaScript: הרשימה והקבצים זמינים', async ({ browser }) => {
     const ctx = await browser.newContext({ javaScriptEnabled: false });
     const page = await ctx.newPage();
     await page.goto('http://localhost:8081/siddurim/');
-    await expect(page.locator('.task-list-static .task-card')).toHaveCount(24);
-    await expect(page.getByText('צריך להפעיל JavaScript')).toBeVisible();
-    await expect(page.locator('h1')).toHaveText('מה צריך להסדיר אחרי הפטירה?');
+    await expect(page.locator('.tasks .task-card')).toHaveCount(24);
+    await expect(page.getByRole('link', { name: /הורדת הטבלה ל־Excel/ })).toBeVisible();
     await ctx.close();
   });
+});
 
-  test('כש-localStorage חסום: הודעה ברורה והרשימה עדיין עובדת', async ({ page }) => {
-    await page.addInitScript(() => {
-      Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } });
-    });
-    await page.goto('siddurim/');
-    await expect(page.locator('[data-storage-problem]')).toContainText('לא ניתן לשמור את ההתקדמות');
-    const c = page.locator('#tasks-app .task-card', { hasText: 'להפיק תעודת פטירה' });
-    await c.getByLabel('סטטוס').selectOption('done');
-    await expect(page.locator('.progress')).toContainText('הושלמו 1');
-    await page.goto('levaya/');
-    await expect(page.getByText('לא ניתן לשמור את הסימונים בדפדפן הזה.')).toBeVisible();
+test('עמוד החתונה: שתי התמונות נטענות ויש להן תיאור', async ({ page }) => {
+  await page.goto('chatuna/');
+  const imgs = page.locator('.photo-row img');
+  await expect(imgs).toHaveCount(2);
+  for (const img of await imgs.all()) {
+    await img.scrollIntoViewIfNeeded();
+    await expect(img).toHaveAttribute('alt', /סנדלי שורש/);
+    expect(await img.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
+  }
+});
+
+test('כש-localStorage חסום: הודעה קצרה והצ׳קליסט עדיין עובד', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } });
   });
+  await page.goto('levaya/');
+  await expect(page.getByText('לא ניתן לשמור את הסימונים בדפדפן הזה.')).toBeVisible();
+  await page.getByLabel('להביא טישו.').check();
+  await expect(page.getByLabel('להביא טישו.')).toBeChecked();
 });
