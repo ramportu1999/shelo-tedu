@@ -107,9 +107,59 @@ test('התמונה ב"קצת עליי" נטענת ויש לה תיאור', async
   expect(await img.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
 });
 
-test('קישור עמוק לסעיף מגיע לסעיף', async ({ page }) => {
+test('קישור עמוק לסעיף מגיע לסעיף ופותח אותו', async ({ page }) => {
   await page.goto('siddurim/#חשבונות-בנק');
   await expect(page.locator('[id="חשבונות-בנק"]')).toBeInViewport();
+  await expect(page.locator('details.topic:has([id="חשבונות-בנק"])')).toHaveAttribute('open', '');
+});
+
+test('פרק הבירוקרטיה: הנושאים מתקפלים, סגורים בהתחלה ונפתחים בלחיצה', async ({ page }) => {
+  await page.goto('siddurim/');
+  const topics = page.locator('details.topic');
+  await expect(topics).toHaveCount(11);
+  await expect(page.locator('details.topic[open]')).toHaveCount(0);
+  const bank = topics.filter({ has: page.locator('[id="חשבונות-בנק"]') });
+  await expect(bank.locator('.topic-desc')).toHaveText(/חשבון משותף/);
+  const body = bank.locator('.topic-body');
+  await expect(body).toBeHidden();
+  await bank.locator('summary').click();
+  await expect(body).toBeVisible();
+  // הקישורים נשארים בתוך הנושא
+  await expect(body.locator('a.external')).toHaveCount(1);
+  // קישור פנימי לנושא אחר פותח אותו
+  await body.getByRole('link', { name: 'הביטוחים והחסכונות' }).click();
+  await expect(page.locator('details.topic:has([id="ביטוחים-פנסיה-וחסכונות"])')).toHaveAttribute('open', '');
+});
+
+test('פרק הבירוקרטיה: כפתור "מעבר לרשימת המעקב" מגיע לרשימה', async ({ page }) => {
+  await page.goto('siddurim/');
+  await page.getByRole('link', { name: 'מעבר לרשימת המעקב' }).click();
+  await expect(page.locator('[id="צקליסט-מעקב"]')).toBeInViewport();
+  await expect(page.getByRole('link', { name: /הורדת הטבלה ל־Excel/ })).toBeInViewport();
+});
+
+test('הלוגו מופיע בכל עמוד, ובעמוד הבית הוא הכותרת', async ({ page }) => {
+  await page.goto('levaya/');
+  const brand = page.locator('.brand img');
+  await expect(brand).toHaveAttribute('alt', 'שלא תדעו');
+  expect(await brand.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
+  await page.goto('');
+  await expect(page.getByRole('heading', { level: 1, name: 'שלא תדעו' })).toBeVisible();
+  const icon = await page.request.get(await page.locator('link[rel="icon"]').getAttribute('href'));
+  expect(icon.status()).toBe(200);
+});
+
+test('רשימת קניות לשבעה להורדה, בפרק השבעה', async ({ page, request }) => {
+  await page.goto('shiva/');
+  const link = page.locator('a.download-link', { hasText: 'רשימת קניות לשבעה' });
+  await expect(link).toHaveAttribute('download', 'רשימת קניות לשבעה.docx');
+  const res = await request.get(await link.getAttribute('href'));
+  expect(res.status()).toBe(200);
+  expect((await res.body()).subarray(0, 2).toString()).toBe('PK');
+  // הקישור נמצא בסעיף "כיבוד וארוחות", לפני "תמונות וזיכרונות בבית"
+  const linkY = (await link.boundingBox()).y;
+  expect(linkY).toBeGreaterThan((await page.locator('[id="כיבוד-וארוחות"]').boundingBox()).y);
+  expect(linkY).toBeLessThan((await page.locator('[id="תמונות-וזיכרונות-בבית"]').boundingBox()).y);
 });
 
 test('קישורים חיצוניים נפתחים בלשונית חדשה ומסומנים', async ({ page }) => {
@@ -157,6 +207,10 @@ test.describe('צ׳קליסט הבירוקרטיה', () => {
     await page.goto('siddurim/');
     await expect(page.locator('.tasks .task-card')).toHaveCount(24);
     await expect(page.locator('#tasks-app, select, textarea')).toHaveCount(0);
+    // הרשימה באתר מקופלת, ונפתחת בלחיצה
+    await expect(page.locator('.tasks .task-card').first()).toBeHidden();
+    await page.getByText('הצגת כל 24 המשימות באתר').click();
+    await expect(page.locator('.tasks .task-card').first()).toBeVisible();
     const xlsx = page.getByRole('link', { name: /הורדת הטבלה ל־Excel/ });
     const pdf = page.getByRole('link', { name: /הורדת הטבלה להדפסה/ });
     await expect(xlsx).toHaveAttribute('download', /\.xlsx$/);
@@ -174,6 +228,10 @@ test.describe('צ׳קליסט הבירוקרטיה', () => {
     const page = await ctx.newPage();
     await page.goto('http://localhost:8081/siddurim/');
     await expect(page.locator('.tasks .task-card')).toHaveCount(24);
+    await page.getByText('הצגת כל 24 המשימות באתר').click();
+    await expect(page.locator('.tasks .task-card').first()).toBeVisible();
+    await page.locator('summary', { hasText: 'חשבונות בנק' }).click();
+    await expect(page.getByText('בחשבון על שם הנפטר בלבד')).toBeVisible();
     await expect(page.getByRole('link', { name: /הורדת הטבלה ל־Excel/ })).toBeVisible();
     await ctx.close();
   });

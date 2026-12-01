@@ -843,3 +843,95 @@ select { cursor: pointer; }
 @media (max-width: 63.99rem) {
   html[data-layout='sidebar'] { scroll-padding-top: 4.75rem; }
 }
+
+/* ---------- צבעי הלוגו (indigo): כחול-סגול עמוק על קרם ---------- */
+/* --accent-strong הוא בדיוק צבע הטקסט בלוגו (#180873), ו---bg הוא צבע הרקע שלו (#fefbea).
+   שאר הגוונים נגזרים מהם: גוון בהיר יותר לקישורים וכפתורים, גוון לבנדר עדין לרקעים,
+   וזהב רך להערות האישיות, כדי שלא הכול יהיה באותו צבע. */
+[data-palette='indigo'] {
+  --bg: #fefbea;
+  --surface: #fffef8;
+  --text: #1e1b33;
+  --muted: #56516f;
+  --accent: #34279e;
+  --accent-strong: #180873;
+  --accent-soft: #ecebf8;
+  --border: #e6dfc6;
+  --note: #f8f1d8;
+  --note-border: #c9a85c;
+  --focus: #c2410c;
+  --shadow: 0 1px 2px rgb(24 8 115 / 6%), 0 2px 10px rgb(24 8 115 / 5%);
+}
+[data-palette='indigo'] h1,
+[data-palette='indigo'] h2,
+[data-palette='indigo'] h3 { color: var(--accent-strong); }
+
+/* ---------- הלוגו ---------- */
+.brand { display: inline-flex; align-items: center; padding-block: 0.4rem; }
+.brand-logo { display: block; height: 2.6rem; width: auto; }
+.page-home .brand { visibility: hidden; } /* בעמוד הבית הלוגו הגדול מופיע בפתיח */
+.hero h1 { margin: 0 0 0.75rem; line-height: 0; }
+.hero-logo { display: block; height: clamp(6.5rem, 30vw, 9rem); width: auto; }
+
+/* ---------- סעיפים מתקפלים (פרק הבירוקרטיה) ---------- */
+.topic {
+  margin: 0.9rem 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.topic > summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.15rem 1rem;
+  padding: 1rem 1.15rem;
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius);
+}
+.topic > summary::-webkit-details-marker { display: none; }
+.topic > summary::after {
+  content: '+' / '';
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.topic[open] > summary::after { content: '−' / ''; }
+.topic > summary:hover { background: var(--accent-soft); }
+.topic > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.topic-title { grid-column: 1; margin: 0; font-size: 1.25rem; border: 0; padding: 0; }
+.topic-desc { grid-column: 1; color: var(--muted); font-size: 1rem; line-height: 1.5; }
+.topic-body { padding: 0 1.15rem 0.5rem; border-top: 1px solid var(--border); }
+.topic-body > :first-child { margin-top: 1rem; }
+
+/* כפתור "מעבר לרשימת המעקב" בראש הפרק */
+.jump { margin: 1.25rem 0 0.5rem; }
+.jump-link::after { content: ' ↓' / ''; }
+
+/* רשימת המשימות באתר: מקופלת, כי הטבלה להורדה היא העיקר */
+.task-list-toggle > summary {
+  display: inline-block;
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+  padding-block: 0.4rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.task-list-toggle[open] > summary { margin-bottom: 0.75rem; }
+
+@media print {
+  .topic { box-shadow: none; break-inside: auto; }
+  .topic > summary::after, .jump { display: none; }
+}

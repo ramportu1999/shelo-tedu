@@ -36,7 +36,7 @@ center = Alignment(wrap_text=True, vertical='top', horizontal='center', readingO
 
 ws.merge_cells('A1:D1')
 ws['A1'] = 'צ׳קליסט מעקב · מה צריך להסדיר אחרי הפטירה?'
-ws['A1'].font = Font(name=font, size=15, bold=True, color='2B2724')
+ws['A1'].font = Font(name=font, size=15, bold=True, color='180873')
 ws['A1'].alignment = Alignment(horizontal='right', vertical='center', readingOrder=2)
 ws.row_dimensions[1].height = 28
 
@@ -54,8 +54,8 @@ HEADER_ROW = 5
 headers = ['משימה', 'מתי כדאי לבדוק?', 'סטטוס', 'הערות']
 for col, h in enumerate(headers, start=1):
     c = ws.cell(row=HEADER_ROW, column=col, value=h)
-    c.font = Font(name=font, size=11, bold=True, color='2C4F43')
-    c.fill = PatternFill('solid', fgColor='E5EEE9')
+    c.font = Font(name=font, size=11, bold=True, color='180873')
+    c.fill = PatternFill('solid', fgColor='ECEBF8')
     c.border = border
     c.alignment = center if col == 3 else wrap
 ws.row_dimensions[HEADER_ROW].height = 22

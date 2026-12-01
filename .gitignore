@@ -11,3 +11,5 @@ playwright-report/
 /*.jpg
 /*.jpeg
 /*.heic
+# קבצי Word שהבעלים שמים בתיקייה הראשית הם מקור. הגרסה לאתר נשמרת ב-public/files
+/*.docx

@@ -81,10 +81,18 @@ function createMarked(headings) {
   md.use({
     renderer: {
       heading({ tokens, depth }) {
-        const inner = this.parser.parseInline(tokens);
+        let inner = this.parser.parseInline(tokens);
+        // "## כותרת | תיאור קצר" – הסעיף מוצג ככרטיס מתקפל (ראו wrapTopics)
+        let summary = '';
+        const bar = inner.indexOf(' | ');
+        if (depth === 2 && bar > 0) {
+          summary = inner.slice(bar + 3).trim();
+          inner = inner.slice(0, bar).trim();
+        }
         const id = slugify(inner);
         if (depth === 2 && headings) headings.push({ id, text: inner });
-        return `<h${depth} id="${escapeHtml(id)}">${inner}</h${depth}>\n`;
+        const data = summary ? ` data-summary="${escapeHtml(summary)}"` : '';
+        return `<h${depth} id="${escapeHtml(id)}"${data}>${inner}</h${depth}>\n`;
       },
       link({ href: target, title, tokens }) {
         let text = this.parser.parseInline(tokens);
@@ -135,6 +143,8 @@ function renderBlock(block, md, headings) {
     case 'photos': return renderPhotos(block.body);
     case 'checklist': return renderChecklist(block.arg, headings);
     case 'tasks': return renderTasks();
+    case 'file': return renderFile(block.arg, block.body.trim());
+    case 'jump':return `<p class="jump"><a class="button jump-link" href="${escapeHtml(href(block.arg))}">${escapeHtml(block.body.trim())}</a></p>`;
     default: throw new Error(`בלוק לא מוכר: ${block.name}`);
   }
 }
@@ -198,6 +208,11 @@ function renderChecklist(listId, headings) {
 </section>`;
 }
 
+// קובץ Word להורדה: ":::file files/שם.docx" ובשורה הבאה שם הקובץ כפי שיוצג וכפי שיישמר אצל המוריד
+function renderFile(file, label) {
+  return `<p class="file-download"><a class="button download-link" href="${BASE}${escapeHtml(file)}" download="${escapeHtml(label)}.docx"><strong>להורדה ולעריכה ב־Word</strong><span class="sep"> · </span><span>${escapeHtml(label)}</span> <span class="file-meta">(<bdi dir="ltr">DOCX, ${fileKb(file)}KB</bdi>)</span></a></p>`;
+}
+
 function fileKb(file) {
   return Math.max(1, Math.round(statSync(join(ROOT, 'public', file)).size / 1024));
 }
@@ -215,8 +230,30 @@ function renderTasks() {
     ${btn('checklist.xlsx', 'צ׳קליסט מעקב - שלא תדעו.xlsx', 'הורדת הטבלה ל־Excel', 'XLSX', true)}
     ${btn('checklist.pdf', 'צ׳קליסט מעקב - שלא תדעו.pdf', 'הורדת הטבלה להדפסה', 'PDF', false)}
   </div>
-  <ol class="task-list" role="list">${list}</ol>
+  <details class="task-list-toggle">
+    <summary>הצגת כל ${tasksData.tasks.length} המשימות באתר</summary>
+    <ol class="task-list" role="list">${list}</ol>
+  </details>
 </div>`;
+}
+
+// סעיפים שהכותרת שלהם כוללת תיאור ("## כותרת | תיאור") הופכים לכרטיסים מתקפלים, סגורים בהתחלה.
+// הסעיף נמשך עד הכותרת הבאה ברמה 2. בלי JavaScript זה עובד כרגיל (details של HTML).
+function wrapTopics(html) {
+  return html
+    .split(/(?=<h2[\s>])/)
+    .map((part) => {
+      const m = part.match(/^<h2 id="([^"]*)" data-summary="([^"]*)">([\s\S]*?)<\/h2>\n?/);
+      if (!m) return part;
+      const [whole, id, summary, title] = m;
+      return `<details class="topic">
+<summary><h2 id="${id}" class="topic-title">${title}</h2><span class="topic-desc">${summary}</span></summary>
+<div class="topic-body">
+${part.slice(whole.length)}</div>
+</details>
+`;
+    })
+    .join('');
 }
 
 // ---------- ניווט צדדי ----------
@@ -248,7 +285,7 @@ function pager(key) {
 
 const PREVIEW_SWITCHER = `<div class="design-switcher" dir="rtl">
 <strong>תצוגת עיצוב</strong>
-<label>צבעים <select data-attr="palette"><option value="forest">ירוק יער (הנוכחי)</option><option value="sage">מרווה ואפרסק</option><option value="terracotta">טרקוטה חמים</option><option value="blue">כחול רגוע</option></select></label>
+<label>צבעים <select data-attr="palette"><option value="indigo">כחול הלוגו (הנוכחי)</option><option value="forest">ירוק יער</option><option value="sage">מרווה ואפרסק</option><option value="terracotta">טרקוטה חמים</option><option value="blue">כחול רגוע</option></select></label>
 <label>מבנה <select data-attr="layout"><option value="cards">כרטיסים במרכז (הנוכחי)</option><option value="sidebar">ניווט בצד</option></select></label>
 <label>כותרות <select data-attr="headings"><option value="sans">גופן רגיל</option><option value="serif">גופן עם סריף</option></select></label>
 </div>
@@ -267,6 +304,8 @@ const PREVIEW_SWITCHER = `<div class="design-switcher" dir="rtl">
 </script>`;
 
 // ---------- תבנית העמוד ----------
+// הלוגו (public/images/logo.png, נוצר מ"תמונות/logo.jpeg" עם scripts/make-brand-images.py)
+const LOGO = (cls) => `<img class="${cls}" src="${BASE}images/logo.png" alt="${escapeHtml(site.name)}" width="605" height="446">`;
 function layout({ key, meta, main, hasScript, headings = [] }) {
   const isHome = key === 'home';
   const title = isHome ? `${site.name} | ${meta.tagline}` : `${meta.title} | ${site.name}`;
@@ -295,9 +334,10 @@ function layout({ key, meta, main, hasScript, headings = [] }) {
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="${escapeHtml(site.name + '. ' + pages.home.meta.tagline)}">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#f8f4ee">
+<meta name="theme-color" content="${DESIGN.palette === 'indigo' ? '#fefbea' : '#f8f4ee'}">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml">
+<link rel="icon" href="${BASE}favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png">
 <link rel="preload" href="${BASE}fonts/assistant-hebrew.woff2" as="font" type="font/woff2" crossorigin>
 ${DESIGN.headings === 'serif' && !PREVIEW ? `<link rel="preload" href="${BASE}fonts/frank-ruhl-hebrew.woff2" as="font" type="font/woff2" crossorigin>\n` : ''}<link rel="stylesheet" href="${BASE}css/site.css?v=${BUILD_ID}">
 ${PREVIEW ? '<meta name="robots" content="noindex">\n' : ''}</head>
@@ -305,7 +345,7 @@ ${PREVIEW ? '<meta name="robots" content="noindex">\n' : ''}</head>
 <a class="skip-link" href="#main">דילוג לתוכן</a>
 <header class="site-header">
   <div class="wrap header-inner">
-    <a class="brand" href="${BASE}"${isHome ? ' aria-current="page"' : ''}>${escapeHtml(site.name)}</a>
+    <a class="brand" href="${BASE}"${isHome ? ' aria-current="page"' : ''}>${LOGO('brand-logo')}</a>
     <div class="header-actions">
       <a class="header-contact" href="${mail}">יצירת קשר</a>
 ${showSidebar ? `      <details class="menu"><summary>תפריט</summary><nav class="menu-panel sidenav" aria-label="ניווט באתר">${sideNav(key, headings, { withToc: true })}</nav></details>\n` : ''}    </div>
@@ -344,12 +384,12 @@ function renderPage(key) {
 
   let main;
   if (key === 'home') {
-    main = `<div class="hero"><h1>${escapeHtml(meta.title)}</h1><p class="tagline">${escapeHtml(meta.tagline)}</p></div>\n${html}`;
+    main = `<div class="hero"><h1>${LOGO('hero-logo')}</h1><p class="tagline">${escapeHtml(meta.tagline)}</p></div>\n${html}`;
   } else {
     // הפתיח (עד הכותרת הראשונה), ואז תוכן עניינים קצר במדריכים ארוכים.
     const firstH2 = html.indexOf('<h2');
     const intro = firstH2 > 0 ? html.slice(0, firstH2) : '';
-    const rest = firstH2 >= 0 ? html.slice(firstH2) : html;
+    const rest = wrapTopics(firstH2 >= 0 ? html.slice(firstH2) : html);
     const toc = GUIDES.includes(key) && headings.length >= 4
       ? `<nav class="toc" aria-labelledby="toc-title"><h2 id="toc-title" class="toc-title">בעמוד הזה</h2><ul role="list">${headings
           .map((h) => `<li><a href="#${escapeHtml(h.id)}">${h.text}</a></li>`)
