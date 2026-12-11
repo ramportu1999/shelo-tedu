@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { readFileSync } from 'node:fs';
 
-const PAGES = ['', 'levaya/', 'shiva/', 'shloshim/', 'siddurim/', 'chatuna/', 'havhara/'];
+const PAGES = ['', 'levaya/', 'shiva/', 'shloshim/', 'siddurim/', 'chatuna/', 'havhara/', 'negishut/'];
 const KEY = 'shelo-tedu';
 
 

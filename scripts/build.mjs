@@ -22,7 +22,7 @@ const showSidebar = PREVIEW || DESIGN.layout === 'sidebar';
 const showCards = PREVIEW || DESIGN.layout === 'cards';
 
 // סדר הדפים: המפתח הוא שם הקובץ ב-content וגם הנתיב באתר.
-const PAGES = ['home', 'levaya', 'shiva', 'shloshim', 'siddurim', 'chatuna', 'havhara'];
+const PAGES = ['home', 'levaya', 'shiva', 'shloshim', 'siddurim', 'chatuna', 'havhara', 'negishut'];
 const GUIDES = ['levaya', 'shiva', 'shloshim', 'siddurim'];
 
 function normalizeBase(b) {
@@ -265,7 +265,7 @@ function sideNav(key, headings, { withToc }) {
       : '';
     return `<li${current ? ' class="is-current"' : ''}><a href="${pageUrl(g)}"${current ? ' aria-current="page"' : ''}>${escapeHtml(pages[g].meta.title)}</a>${toc}</li>`;
   }).join('');
-  const more = ['chatuna', 'havhara']
+  const more = ['chatuna', 'havhara', 'negishut']
     .map((p) => `<li><a href="${pageUrl(p)}"${p === key ? ' aria-current="page"' : ''}>${escapeHtml(pages[p].meta.title)}</a></li>`)
     .join('');
   return `<p class="sidenav-label">המדריכים</p>
@@ -362,7 +362,7 @@ ${main}
       <ul class="footer-links" role="list">${guideLinks}<li><a href="${pageUrl('chatuna')}"${key === 'chatuna' ? ' aria-current="page"' : ''}>${escapeHtml(pages.chatuna.meta.title)}</a></li></ul>
     </nav>
     <p class="footer-contact">יצירת קשר / מצאתם מידע שצריך לתקן?<br><a href="${mail}">${escapeHtml(site.contactEmail)}</a></p>
-    <p class="footer-legal"><a href="${pageUrl('havhara')}"${key === 'havhara' ? ' aria-current="page"' : ''}>הבהרה ופרטיות</a></p>
+    <p class="footer-legal"><a href="${pageUrl('havhara')}"${key === 'havhara' ? ' aria-current="page"' : ''}>הבהרה ופרטיות</a><span class="sep" aria-hidden="true"> · </span><a href="${pageUrl('negishut')}"${key === 'negishut' ? ' aria-current="page"' : ''}>הצהרת נגישות</a></p>
   </div>
 </footer>
 ${hasScript ? `<script type="module" src="${BASE}js/app.js?v=${BUILD_ID}"></script>` : ''}
