@@ -265,7 +265,7 @@ function sideNav(key, headings, { withToc }) {
       : '';
     return `<li${current ? ' class="is-current"' : ''}><a href="${pageUrl(g)}"${current ? ' aria-current="page"' : ''}>${escapeHtml(pages[g].meta.title)}</a>${toc}</li>`;
   }).join('');
-  const more = ['chatuna', 'havhara', 'negishut']
+  const more = ['chatuna', 'havhara']
     .map((p) => `<li><a href="${pageUrl(p)}"${p === key ? ' aria-current="page"' : ''}>${escapeHtml(pages[p].meta.title)}</a></li>`)
     .join('');
   return `<p class="sidenav-label">המדריכים</p>
