@@ -935,3 +935,7 @@ select { cursor: pointer; }
   .topic { box-shadow: none; break-inside: auto; }
   .topic > summary::after, .jump { display: none; }
 }
+
+/* קישורי ההבהרה והנגישות בתחתית: קטנים ושקטים, כדי שלא יבלטו */
+.footer-legal { font-size: 0.875rem; }
+.footer-legal a:not([aria-current]) { color: var(--muted); }
