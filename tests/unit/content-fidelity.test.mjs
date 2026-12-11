@@ -93,6 +93,20 @@ test('טבלת ה-Excel להורדה כוללת את כל המשימות מ-task
   assert.ok(strings.includes(statuses.join(',')), 'רשימת הסטטוסים לבחירה חסרה בטבלה');
 });
 
+test('רשימת הקניות לשבעה להורדה: כוללת את המיחם, בגופן David בגודל 12', () => {
+  const docx = readFileSync(join(decodeURIComponent(ROOT), 'public/files/reshimat-kniyot-shiva.docx'));
+  const xml = readZipEntry(docx, 'word/document.xml');
+  const text = (p) => (p.match(/<w:t[^>]*>[^<]*<\/w:t>/g) || []).map((t) => t.replace(/<[^>]+>/g, '')).join('');
+  const paras = xml.match(/<w:p[ >][\s\S]*?<\/w:p>/g).map(text);
+  const drinks = paras.indexOf('שתייה ופינת קפה');
+  const next = paras.indexOf('כיבוד קל');
+  const kettle = paras.findIndex((p) => p.includes('מיחם או תרמוס גדול למים חמים'));
+  assert.ok(drinks >= 0 && drinks < kettle && kettle < next, 'המיחם צריך להיות בקטגוריה "שתייה ופינת קפה"');
+  const fonts = new Set(xml.match(/w:(ascii|cs)="[^"]+"/g));
+  assert.deepEqual([...fonts].sort(), ['w:ascii="David"', 'w:cs="David"']);
+  assert.deepEqual([...new Set(xml.match(/w:sz(Cs)? w:val="\d+"/g).map((s) => s.match(/\d+/)[0]))], ['24']);
+});
+
 test('המשימות ב-tasks.json זהות לטבלה במקור ובאותו סדר', () => {
   const rows = lines.filter((l) => /^R\d+: /.test(l)).slice(1).map((r) => r.replace(/^R\d+: /, '').split(' || '));
   const { tasks } = JSON.parse(readFileSync(join(decodeURIComponent(ROOT), 'content/tasks.json'), 'utf8'));
