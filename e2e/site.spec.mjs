@@ -162,11 +162,12 @@ test('רשימת קניות לשבעה להורדה, בפרק השבעה', async
   expect(linkY).toBeLessThan((await page.locator('[id="תמונות-וזיכרונות-בבית"]').boundingBox()).y);
 });
 
-test('השבעה: חופשת אבל לחיילים עם קישור לצה״ל, ותזכורת המצבה מובילה לפרק שלושים', async ({ page }) => {
+test('השבעה: סעיף חופשת אבל לחיילים, ותזכורת המצבה מובילה לפרק שלושים', async ({ page }) => {
   await page.goto('shiva/');
   const soldiers = page.locator('[id="חופשת-אבל-לחיילים"]');
   await expect(soldiers).toBeVisible();
-  await expect(page.getByRole('link', { name: /הוראות הקריאה לשירות מילואים/ })).toHaveAttribute('href', /miluim\.idf\.il/);
+  // לפי החלטת הבעלים: בלי קישור בסעיף הזה
+  await expect(page.locator('a[href*="idf.il"]')).toHaveCount(0);
   // הסעיפים החדשים לפני הצ׳קליסט
   const checklistY = (await page.locator('.checklist').first().boundingBox()).y;
   expect((await soldiers.boundingBox()).y).toBeLessThan(checklistY);
