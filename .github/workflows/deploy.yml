@@ -31,7 +31,7 @@ jobs:
       - name: בנייה לכתובת הפרסום
         run: npm run build
         env:
-          BASE_PATH: ${{ vars.BASE_PATH || '/shelo-tedu/' }}
+          BASE_PATH: ${{ vars.BASE_PATH || '/' }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
