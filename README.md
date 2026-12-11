@@ -94,13 +94,14 @@ npm run test:browsers  # בדיקות הדפדפן גם על Safari (WebKit). ד
 
 - המאגר: `ramportu1999/shelo-tedu` ב-GitHub. הוא ציבורי, כלומר כולם יכולים לקרוא אבל רק הבעלים יכולים לשנות.
 - כל push ל-`main` מריץ את `.github/workflows/deploy.yml`: הוא מריץ בדיקות ובונה, ורק אם הכול עובר הוא מפרסם ל-GitHub Pages.
-- הכתובת הזמנית: `https://ramportu1999.github.io/shelo-tedu/`.
-- **מעבר לדומיין משלכם:**
-  1. רוכשים דומיין.
-  2. ב-GitHub נכנסים ל-Settings → Pages → Custom domain ומגדירים אותו.
-  3. אצל רשם הדומיין מגדירים רשומות DNS לפי ההוראות של GitHub.
-  4. מעדכנים את `siteUrl` ב-`content/site.json`.
-  5. ב-Settings → Variables מגדירים משתנה `BASE_PATH` עם הערך `/`.
+- הכתובת: `https://shelo-tedu.com/`. הכתובת הקודמת `https://ramportu1999.github.io/shelo-tedu/` מפנה אליה אוטומטית.
+- **הדומיין:** `shelo-tedu.com`, רשום אצל Cloudflare Registrar על שם הבעלים, עם חידוש אוטומטי והסתרת פרטים. ניהול ה-DNS ב-Cloudflare:
+  - ארבע רשומות `A` לשורש (`@`): `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`.
+  - ארבע רשומות `AAAA` לשורש: `2606:50c0:8000::153`, `2606:50c0:8001::153`, `2606:50c0:8002::153`, `2606:50c0:8003::153`.
+  - רשומת `CNAME` בשם `www` שמפנה ל-`ramportu1999.github.io`.
+  - כל הרשומות במצב **DNS only** (ענן אפור), כדי ש-GitHub יוכל להנפיק תעודת אבטחה.
+  - רשומת `TXT` לאימות הדומיין בחשבון GitHub (מונעת השתלטות על הדומיין).
+- ב-GitHub: Settings → Pages → Custom domain = `shelo-tedu.com`, ו-Enforce HTTPS מסומן. `BASE_PATH` הוא `/` כברירת מחדל ב-`deploy.yml`, ו-`siteUrl` ב-`content/site.json` הוא הכתובת המלאה.
 - **עלות:** האירוח ב-GitHub Pages חינמי. ההוצאה היחידה הצפויה היא הדומיין.
 
 ## גיבוי והמשכיות
