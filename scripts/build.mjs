@@ -1,5 +1,5 @@
 // בונה את האתר הסטטי מתוך content/ אל dist/.
-// הרצה: npm run build   (האתר בדומיין shelotedu.com, ולכן BASE_PATH הוא / כברירת מחדל)
+// הרצה: npm run build   (האתר בדומיין shelo-tedu.com, ולכן BASE_PATH הוא / כברירת מחדל)
 import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, statSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
