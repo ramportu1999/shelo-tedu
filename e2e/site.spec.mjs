@@ -162,6 +162,23 @@ test('רשימת קניות לשבעה להורדה, בפרק השבעה', async
   expect(linkY).toBeLessThan((await page.locator('[id="תמונות-וזיכרונות-בבית"]').boundingBox()).y);
 });
 
+test('השבעה: חופשת אבל לחיילים עם קישור לצה״ל, ותזכורת המצבה מובילה לפרק שלושים', async ({ page }) => {
+  await page.goto('shiva/');
+  const soldiers = page.locator('[id="חופשת-אבל-לחיילים"]');
+  await expect(soldiers).toBeVisible();
+  await expect(page.getByRole('link', { name: /הוראות הקריאה לשירות מילואים/ })).toHaveAttribute('href', /miluim\.idf\.il/);
+  // הסעיפים החדשים לפני הצ׳קליסט
+  const checklistY = (await page.locator('.checklist').first().boundingBox()).y;
+  expect((await soldiers.boundingBox()).y).toBeLessThan(checklistY);
+  await page.getByRole('link', { name: 'שלושים וגילוי מצבה' }).last().click();
+  await expect(page).toHaveURL(/shloshim\/$/);
+});
+
+test('הלוויה: הצ׳קליסט כולל את בירור זיהוי המנוח', async ({ page }) => {
+  await page.goto('levaya/');
+  await expect(page.getByText('לברר אם נדרש זיהוי המנוח ולתאם מי יבצע אותו.')).toBeVisible();
+});
+
 test('קישורים חיצוניים נפתחים בלשונית חדשה ומסומנים', async ({ page }) => {
   await page.goto('levaya/');
   const ext = page.locator('main a.external').first();
@@ -231,7 +248,7 @@ test.describe('צ׳קליסט הבירוקרטיה', () => {
     await page.getByText('הצגת כל 24 המשימות באתר').click();
     await expect(page.locator('.tasks .task-card').first()).toBeVisible();
     await page.locator('summary', { hasText: 'חשבונות בנק' }).click();
-    await expect(page.getByText('בחשבון על שם הנפטר בלבד')).toBeVisible();
+    await expect(page.getByText('מה כדאי לברר מול הבנק?')).toBeVisible();
     await expect(page.getByRole('link', { name: /הורדת הטבלה ל־Excel/ })).toBeVisible();
     await ctx.close();
   });
