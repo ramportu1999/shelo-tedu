@@ -134,9 +134,9 @@ function renderBlock(block, md, headings) {
   switch (block.name) {
     case 'cards': return renderCards(block.body);
     case 'about': return renderAbout(inner());
-    case 'secondary': return `<aside class="secondary-link">${inner()}</aside>`;
-    case 'links': return `<div class="links${block.arg === 'featured' ? ' links-featured' : ''}">${inner()}</div>`;
-    case 'note': return `<aside class="note">${inner()}</aside>`;
+    case 'secondary': return renderSecondary(block.body);
+    case 'links': return renderLinks(block.body, block.arg === 'featured');
+    case 'note': return renderNote(inner());
     case 'pending':
       return `<div class="pending" data-pending><p class="pending-label">טיוטה, ממתין לאישור</p>${inner()}</div>`;
     case 'download': return renderDownload();
@@ -160,11 +160,47 @@ function renderCards(body, exclude) {
 }
 let homeCardsSource = '';
 
+// "קצת עליי": כותרת, תמונה וטקסט כאחים באותו grid, כדי שבמסך רחב התמונה תהיה בצד שמאל
+// ובנייד יופיעו זה מתחת לזה (כותרת, תמונה, טקסט).
 function renderAbout(html) {
   const photo = site.aboutPhoto
     ? `<img class="about-photo" src="${escapeHtml(BASE + site.aboutPhoto)}" alt="${escapeHtml(site.aboutPhotoAlt)}" width="480" height="600" loading="lazy">`
     : '';
-  return `<section class="about${photo ? ' has-photo' : ''}" aria-labelledby="קצת-עליי">${photo}<div class="about-text">${html}</div></section>`;
+  const m = html.match(/^\s*(<h2[\s\S]*?<\/h2>)\s*/);
+  const heading = m ? m[1] : '';
+  const text = m ? html.slice(m[0].length) : html;
+  return `<section class="about${photo ? ' has-photo' : ''}" aria-labelledby="קצת-עליי">${heading}${photo}<div class="about-text">${text}</div></section>`;
+}
+
+// כרטיס משני בעמוד הבית ("מתחתנים אחרי אובדן?"): כל הכרטיס לחיץ.
+// מקור: "[כותרת](נתיב) תיאור"
+function renderSecondary(body) {
+  const m = body.trim().match(/^\[(.+?)\]\((.+?)\)\s*([\s\S]*)$/);
+  if (!m) throw new Error('בלוק secondary: צריך להתחיל בקישור');
+  const [, title, target, desc] = m;
+  return `<aside class="secondary-link"><a class="feature-card" href="${escapeHtml(href(target))}"><span class="card-title">${escapeHtml(title)}</span> <span class="card-desc">${escapeHtml(desc.trim())}</span></a></aside>`;
+}
+
+// קישורים למשאבים חיצוניים: כרטיס לכל קישור, שם הקישור ומתחתיו שם הגוף.
+// מקור: "- [שם הקישור · שם הגוף](כתובת)" (שם הגוף לא חובה)
+function renderLinks(body, featured) {
+  const items = body.split('\n').map((l) => l.match(/^- \[(.+?)\]\((.+?)\)\s*$/)).filter(Boolean);
+  if (!items.length) throw new Error('בלוק links ריק');
+  const lis = items.map(([, text, target]) => {
+    const dot = text.indexOf(' · ');
+    const title = dot > 0 ? text.slice(0, dot) : text;
+    const src = dot > 0 ? text.slice(dot + 3) : '';
+    const h = href(target);
+    const ext = isExternal(h);
+    return `<li><a class="resource${ext ? ' external' : ''}" href="${escapeHtml(h)}"${ext ? ' target="_blank" rel="noopener"' : ''}><span class="resource-text"><span class="resource-title">${escapeHtml(title)}</span>${src ? ` <span class="resource-src">${escapeHtml(src)}</span>` : ''}</span>${ext ? EXTERNAL_NOTE : ''}</a></li>`;
+  }).join('');
+  return `<div class="links${featured ? ' links-featured' : ''}"><ul class="resources" role="list">${lis}</ul></div>`;
+}
+
+// הערה אישית: "**מהניסיון שלי** · טקסט" → הכותרת בשורה נפרדת, והטקסט מתחתיה.
+function renderNote(html) {
+  const out = html.replace(/^\s*<p><strong>([^<]+)<\/strong>\s*(?:·\s*)?/, (_, title) => `<p class="note-title">${title}</p>\n<p>`);
+  return `<aside class="note">${out}</aside>`;
 }
 
 // תמונות זו לצד זו. שורה לכל תמונה: "- קובץ רוחבxגובה | תיאור לקורא מסך"
@@ -186,8 +222,13 @@ function renderDownload() {
     <img src="${BASE}images/modaat-evel-preview.webp" alt="תצוגה מקדימה של תבנית מודעת האבל" width="800" height="566" loading="lazy">
     <figcaption><strong>תצוגה מקדימה</strong> · תבנית עם שדות לשם, פרטי הלוויה ופרטי השבעה.</figcaption>
   </figure>
-  <a class="button download-link" href="${BASE}${file}" download="תבנית מודעת אבל.docx"><strong>להורדה ולעריכה ב־Word</strong><span class="sep"> · </span><span>תבנית מודעת אבל</span> <span class="file-meta">(<bdi dir="ltr">DOCX, ${kb}KB</bdi>)</span></a>
+  ${downloadButton(`${BASE}${file}`, 'תבנית מודעת אבל.docx', 'להורדה ולעריכה ב־Word', 'תבנית מודעת אבל', 'DOCX', kb)}
 </div>`;
+}
+
+// כפתור הורדה אחיד: כותרת הפעולה מודגשת, ומתחתיה שם הקובץ, סוגו וגודלו.
+function downloadButton(url, saveAs, action, name, kind, kb) {
+  return `<a class="button download-link" href="${escapeHtml(url)}" download="${escapeHtml(saveAs)}"><span class="dl-text"><strong class="dl-action">${escapeHtml(action)}</strong> <span class="dl-sub">${name ? `<span class="dl-name">${escapeHtml(name)}</span> ` : ''}<span class="file-meta">(<bdi dir="ltr">${kind}, ${kb}KB</bdi>)</span></span></span></a>`;
 }
 
 function renderChecklist(listId, headings) {
@@ -198,11 +239,15 @@ function renderChecklist(listId, headings) {
   const items = list.items
     .map((it) => {
       const inputId = `cl-${listId}-${it.id}`;
-      return `<li><input type="checkbox" id="${inputId}" data-item="${escapeHtml(it.id)}"><label for="${inputId}">${escapeHtml(it.text)}</label></li>`;
+      // כל השורה היא התווית, כך שלחיצה בכל מקום בשורה מסמנת את המשימה
+      return `<li><label class="check-row" for="${inputId}"><input type="checkbox" id="${inputId}" data-item="${escapeHtml(it.id)}"><span class="check-text">${escapeHtml(it.text)}</span></label></li>`;
     })
     .join('');
   return `<section class="checklist" data-checklist="${listId}" aria-labelledby="${escapeHtml(id)}">
-  <h2 id="${escapeHtml(id)}">${escapeHtml(list.title)}</h2>
+  <div class="checklist-head">
+    <h2 id="${escapeHtml(id)}">${escapeHtml(list.title)}</h2>
+    <p class="checklist-count" data-count data-total="${list.items.length}" aria-live="polite" hidden></p>
+  </div>
   <ul role="list">${items}</ul>
   <div class="checklist-footer" data-enhance hidden></div>
 </section>`;
@@ -210,7 +255,7 @@ function renderChecklist(listId, headings) {
 
 // קובץ Word להורדה: ":::file files/שם.docx" ובשורה הבאה שם הקובץ כפי שיוצג וכפי שיישמר אצל המוריד
 function renderFile(file, label) {
-  return `<p class="file-download"><a class="button download-link" href="${BASE}${escapeHtml(file)}" download="${escapeHtml(label)}.docx"><strong>להורדה ולעריכה ב־Word</strong><span class="sep"> · </span><span>${escapeHtml(label)}</span> <span class="file-meta">(<bdi dir="ltr">DOCX, ${fileKb(file)}KB</bdi>)</span></a></p>`;
+  return `<p class="file-download">${downloadButton(`${BASE}${file}`, `${label}.docx`, 'להורדה ולעריכה ב־Word', label, 'DOCX', fileKb(file))}</p>`;
 }
 
 function fileKb(file) {
@@ -223,12 +268,12 @@ function renderTasks() {
   const list = tasksData.tasks
     .map((t) => `<li class="task-card"><p class="task-text">${escapeHtml(t.text)}</p><p class="task-when"><span class="label">מתי כדאי לבדוק?</span> ${escapeHtml(t.when)}</p></li>`)
     .join('');
-  const btn = (file, name, label, kind, primary) =>
-    `<a class="button${primary ? ' button-primary' : ''}" href="${BASE}files/${file}" download="${name}">${label} <span class="file-meta">(<bdi dir="ltr">${kind}, ${fileKb('files/' + file)}KB</bdi>)</span></a>`;
+  const btn = (file, saveAs, label, kind) =>
+    downloadButton(`${BASE}files/${file}`, saveAs, label, '', kind, fileKb('files/' + file));
   return `<div class="tasks" id="tasks">
   <div class="tasks-download">
-    ${btn('checklist.xlsx', 'צ׳קליסט מעקב - שלא תדעו.xlsx', 'הורדת הטבלה ל־Excel', 'XLSX', true)}
-    ${btn('checklist.pdf', 'צ׳קליסט מעקב - שלא תדעו.pdf', 'הורדת הטבלה להדפסה', 'PDF', false)}
+    ${btn('checklist.xlsx', 'צ׳קליסט מעקב - שלא תדעו.xlsx', 'הורדת הטבלה ל־Excel', 'XLSX')}
+    ${btn('checklist.pdf', 'צ׳קליסט מעקב - שלא תדעו.pdf', 'הורדת הטבלה להדפסה', 'PDF')}
   </div>
   <details class="task-list-toggle">
     <summary>הצגת כל ${tasksData.tasks.length} המשימות באתר</summary>
@@ -308,7 +353,7 @@ const PREVIEW_SWITCHER = `<div class="design-switcher" dir="rtl">
 const LOGO = (cls) => `<img class="${cls}" src="${BASE}images/logo.png" alt="${escapeHtml(site.name)}" width="605" height="446">`;
 function layout({ key, meta, main, hasScript, headings = [] }) {
   const isHome = key === 'home';
-  const title = isHome ? `${site.name} | ${meta.tagline}` : `${meta.title} | ${site.name}`;
+  const title = isHome ? (meta.tagline ? `${site.name} | ${meta.tagline}` : site.name) : `${meta.title} | ${site.name}`;
   const canonical = site.siteUrl.replace(/\/$/, '/') + (isHome ? '' : `${key}/`);
   const mail = `mailto:${site.contactEmail}?subject=${encodeURIComponent('פנייה מהאתר שלא תדעו')}`;
   const guideLinks = GUIDES.map((g) => {
@@ -332,7 +377,7 @@ function layout({ key, meta, main, hasScript, headings = [] }) {
 <meta property="og:image" content="${escapeHtml(site.siteUrl)}images/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="${escapeHtml(site.name + '. ' + pages.home.meta.tagline)}">
+<meta property="og:image:alt" content="${escapeHtml(pages.home.meta.tagline ? `${site.name}. ${pages.home.meta.tagline}` : site.name)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="${DESIGN.palette === 'indigo' ? '#fefbea' : '#f8f4ee'}">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -384,7 +429,8 @@ function renderPage(key) {
 
   let main;
   if (key === 'home') {
-    main = `<div class="hero"><h1>${LOGO('hero-logo')}</h1><p class="tagline">${escapeHtml(meta.tagline)}</p></div>\n${html}`;
+    // הלוגו ישירות על הרקע, בלי משפט מתחתיו (הוסר לבקשת הבעלים, 2026-12)
+    main = `<div class="hero"><h1>${LOGO('hero-logo')}</h1>${meta.tagline ? `<p class="tagline">${escapeHtml(meta.tagline)}</p>` : ''}</div>\n${html}`;
   } else {
     // הפתיח (עד הכותרת הראשונה), ואז תוכן עניינים קצר במדריכים ארוכים.
     const firstH2 = html.indexOf('<h2');

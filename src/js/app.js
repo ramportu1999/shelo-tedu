@@ -39,6 +39,17 @@ function syncChecklist(section) {
   section.querySelectorAll('input[data-item]').forEach((input) => {
     input.checked = S.isChecked(state, listId, input.dataset.item);
   });
+  updateCount(section);
+}
+
+// חיווי קטן בראש הצ׳קליסט: "2 מתוך 10 משימות סומנו"
+function updateCount(section) {
+  const out = section.querySelector('[data-count]');
+  if (!out) return;
+  const inputs = section.querySelectorAll('input[data-item]');
+  const done = [...inputs].filter((i) => i.checked).length;
+  out.textContent = `${done} מתוך ${inputs.length} משימות סומנו`;
+  out.hidden = false;
 }
 
 function initChecklist(section) {
@@ -46,7 +57,9 @@ function initChecklist(section) {
   syncChecklist(section);
   section.addEventListener('change', (e) => {
     const input = e.target.closest('input[data-item]');
-    if (input) commit(S.setChecked(state, listId, input.dataset.item, input.checked));
+    if (!input) return;
+    commit(S.setChecked(state, listId, input.dataset.item, input.checked));
+    updateCount(section);
   });
 
   const footer = section.querySelector('[data-enhance]');

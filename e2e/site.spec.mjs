@@ -220,6 +220,26 @@ test('צ׳קליסט קצר: סימון נשמר אחרי רענון וניתן 
   await expect(page.getByLabel('להביא טישו.')).not.toBeChecked();
 });
 
+test('צ׳קליסט קצר: לחיצה על השורה מסמנת, והחיווי "X מתוך Y" מתעדכן ונשמר', async ({ page }) => {
+  await page.goto('shiva/');
+  const count = page.locator('.checklist [data-count]');
+  await expect(count).toHaveText('0 מתוך 8 משימות סומנו');
+  await page.locator('.check-row', { hasText: 'לארגן פינת שתייה וכיבוד קל.' }).locator('.check-text').click();
+  await expect(page.getByLabel('לארגן פינת שתייה וכיבוד קל.')).toBeChecked();
+  await expect(count).toHaveText('1 מתוך 8 משימות סומנו');
+  await page.reload();
+  await expect(count).toHaveText('1 מתוך 8 משימות סומנו');
+});
+
+test('עמוד הבית: פסקת הפתיחה החדשה, בלי המשפט שמתחת ללוגו', async ({ page }) => {
+  await page.goto('');
+  await expect(page.getByText('ואם כבר יודעים')).toHaveCount(0);
+  await expect(page).toHaveTitle('שלא תדעו');
+  const intro = page.locator('main > p');
+  await expect(intro).toHaveCount(2);
+  await expect(intro.first()).toHaveText('״שלא תדעו״ הוא אתר שנועד להקל על ההתארגנות אחרי פטירה של אדם קרוב.');
+});
+
 test.describe('צ׳קליסט הבירוקרטיה', () => {
   test('24 המשימות מוצגות, ואפשר להוריד את הטבלה ב-Excel וב-PDF', async ({ page, request }) => {
     await page.goto('siddurim/');
