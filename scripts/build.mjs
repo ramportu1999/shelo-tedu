@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, statSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 import { Marked } from 'marked';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -351,9 +352,21 @@ const PREVIEW_SWITCHER = `<div class="design-switcher" dir="rtl">
 // ---------- תבנית העמוד ----------
 // הלוגו (public/images/logo.png, נוצר מ"תמונות/logo.jpeg" עם scripts/make-brand-images.py)
 const LOGO = (cls) => `<img class="${cls}" src="${BASE}images/logo.png" alt="${escapeHtml(site.name)}" width="605" height="446">`;
+// כותרת הלשונית ותוצאות החיפוש. seoTitle (אופציונלי בכותרת הקובץ) משנה רק אותה:
+// הכותרת בתוך הדף, התפריט והכפתורים "הקודם/הבא" ממשיכים להשתמש ב-title.
+// בדף הבית seoTitle בא אחרי שם האתר, ולא מוצג מתחת ללוגו (בניגוד ל-tagline).
+export function pageTitle(key, meta, siteName) {
+  if (key === 'home') {
+    const suffix = meta.seoTitle || meta.tagline;
+    return suffix ? `${siteName} | ${suffix}` : siteName;
+  }
+  return `${meta.seoTitle || meta.title} | ${siteName}`;
+}
+
 function layout({ key, meta, main, hasScript, headings = [] }) {
   const isHome = key === 'home';
-  const title = isHome ? (meta.tagline ? `${site.name} | ${meta.tagline}` : site.name) : `${meta.title} | ${site.name}`;
+  const is404 = key === '404';
+  const title = pageTitle(key, meta, site.name);
   const canonical = site.siteUrl.replace(/\/$/, '/') + (isHome ? '' : `${key}/`);
   const mail = `mailto:${site.contactEmail}?subject=${encodeURIComponent('פנייה מהאתר שלא תדעו')}`;
   const guideLinks = GUIDES.map((g) => {
@@ -367,14 +380,12 @@ function layout({ key, meta, main, hasScript, headings = [] }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(meta.description)}">
-<link rel="canonical" href="${escapeHtml(canonical)}">
-<meta property="og:type" content="website">
+${is404 ? '' : `<link rel="canonical" href="${escapeHtml(canonical)}">\n`}<meta property="og:type" content="website">
 <meta property="og:locale" content="he_IL">
 <meta property="og:site_name" content="${escapeHtml(site.name)}">
-<meta property="og:title" content="${escapeHtml(isHome ? site.name : `${meta.title} | ${site.name}`)}">
+<meta property="og:title" content="${escapeHtml(isHome ? site.name : title)}">
 <meta property="og:description" content="${escapeHtml(meta.description)}">
-<meta property="og:url" content="${escapeHtml(canonical)}">
-<meta property="og:image" content="${escapeHtml(site.siteUrl)}images/og.png">
+${is404 ? '' : `<meta property="og:url" content="${escapeHtml(canonical)}">\n`}<meta property="og:image" content="${escapeHtml(site.siteUrl)}images/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="${escapeHtml(pages.home.meta.tagline ? `${site.name}. ${pages.home.meta.tagline}` : site.name)}">
@@ -385,7 +396,7 @@ function layout({ key, meta, main, hasScript, headings = [] }) {
 <link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png">
 <link rel="preload" href="${BASE}fonts/assistant-hebrew.woff2" as="font" type="font/woff2" crossorigin>
 ${DESIGN.headings === 'serif' && !PREVIEW ? `<link rel="preload" href="${BASE}fonts/frank-ruhl-hebrew.woff2" as="font" type="font/woff2" crossorigin>\n` : ''}<link rel="stylesheet" href="${BASE}css/site.css?v=${BUILD_ID}">
-${PREVIEW ? '<meta name="robots" content="noindex">\n' : ''}</head>
+${PREVIEW || is404 ? '<meta name="robots" content="noindex">\n' : ''}</head>
 <body class="page-${key}">
 <a class="skip-link" href="#main">דילוג לתוכן</a>
 <header class="site-header">
@@ -492,10 +503,24 @@ writeFileSync(
   }),
 );
 
-const urls = PAGES.map((k) => site.siteUrl + (k === 'home' ? '' : `${k}/`));
+// lastmod: תאריך ה-commit האחרון שבו השתנה קובץ התוכן של העמוד.
+// בלי היסטוריית git מלאה (למשל clone רדוד) התאריך לא אמין, ולכן לא נכתב בכלל.
+function gitLastModified(file) {
+  try {
+    if (execFileSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: ROOT, encoding: 'utf8' }).trim() !== 'false') return '';
+    return execFileSync('git', ['log', '-1', '--format=%cs', '--', file], { cwd: ROOT, encoding: 'utf8' }).trim();
+  } catch {
+    return '';
+  }
+}
+const sitemapEntries = PAGES.map((k) => {
+  const loc = site.siteUrl + (k === 'home' ? '' : `${k}/`);
+  const lastmod = gitLastModified(`content/${k}.md`);
+  return `  <url><loc>${loc}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`;
+});
 writeFileSync(
   join(DIST, 'sitemap.xml'),
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${u}</loc></url>`).join('\n')}\n</urlset>\n`,
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapEntries.join('\n')}\n</urlset>\n`,
 );
 writeFileSync(join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${site.siteUrl}sitemap.xml\n`);
 writeFileSync(join(DIST, '.nojekyll'), '');
