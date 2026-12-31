@@ -145,8 +145,11 @@ test('הלוגו מופיע בכל עמוד, ובעמוד הבית הוא הכו
   expect(await brand.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
   await page.goto('');
   await expect(page.getByRole('heading', { level: 1, name: 'שלא תדעו' })).toBeVisible();
-  const icon = await page.request.get(await page.locator('link[rel="icon"]').getAttribute('href'));
-  expect(icon.status()).toBe(200);
+  const icons = page.locator('link[rel="icon"]');
+  await expect(icons).toHaveCount(2); // favicon.ico (16/32/48) ו-favicon.png (96)
+  for (const href of await icons.evaluateAll((links) => links.map((l) => l.getAttribute('href')))) {
+    expect((await page.request.get(href)).status()).toBe(200);
+  }
 });
 
 test('רשימת קניות לשבעה להורדה, בפרק השבעה', async ({ page, request }) => {

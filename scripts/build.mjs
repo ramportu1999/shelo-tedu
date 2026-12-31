@@ -392,7 +392,8 @@ ${is404 ? '' : `<meta property="og:url" content="${escapeHtml(canonical)}">\n`}<
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="${DESIGN.palette === 'indigo' ? '#fefbea' : '#f8f4ee'}">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<link rel="icon" href="${BASE}favicon.png" type="image/png" sizes="64x64">
+<link rel="icon" href="${BASE}favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="${BASE}favicon.png" type="image/png" sizes="96x96">
 <link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png">
 <link rel="preload" href="${BASE}fonts/assistant-hebrew.woff2" as="font" type="font/woff2" crossorigin>
 ${DESIGN.headings === 'serif' && !PREVIEW ? `<link rel="preload" href="${BASE}fonts/frank-ruhl-hebrew.woff2" as="font" type="font/woff2" crossorigin>\n` : ''}<link rel="stylesheet" href="${BASE}css/site.css?v=${BUILD_ID}">
